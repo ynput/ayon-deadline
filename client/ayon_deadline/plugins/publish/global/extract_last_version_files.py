@@ -55,7 +55,7 @@ class ExtractLastVersionFiles(pyblish.api.InstancePlugin):
 
             collection = collections[0]
 
-            used_version_entity, last_version_copied_files = (
+            _, last_version_copied_files = (
                 fill_sequence_gaps_with_previous_version(
                     collection=collection,
                     staging_dir=repre["stagingDir"],
@@ -74,7 +74,7 @@ class ExtractLastVersionFiles(pyblish.api.InstancePlugin):
             ]
             repre["files"].extend(added_file_names)
 
-            # reset representation/instance to original length
-            repre["frameStart"] = used_version_entity["attrib"]["frameStart"]
-            repre["frameEnd"] = used_version_entity["attrib"]["frameEnd"]
+            # the sequence now covers the frame range of the instance
+            repre["frameStart"] = frame_start
+            repre["frameEnd"] = frame_end
             instance.data.pop("hasExplicitFrames")
