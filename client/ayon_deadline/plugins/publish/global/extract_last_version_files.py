@@ -77,4 +77,4 @@ class ExtractLastVersionFiles(pyblish.api.InstancePlugin):
             # the sequence now covers the frame range of the instance
             repre["frameStart"] = frame_start
             repre["frameEnd"] = frame_end
-            instance.data.pop("hasExplicitFrames")
+            instance.data.pop("hasExplicitFrames", None)
