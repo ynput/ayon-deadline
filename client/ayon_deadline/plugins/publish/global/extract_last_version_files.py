@@ -45,9 +45,15 @@ class ExtractLastVersionFiles(pyblish.api.InstancePlugin):
                 )
                 continue
 
-            collections = clique.assemble(
-                files,
-            )[0]
+            if len(files) == 1:
+                # a single rendered frame, e.g. 'beauty.1001.exr'
+                collections = clique.assemble(
+                    files,
+                    patterns=[clique.PATTERNS["frames"]],
+                    minimum_items=1,
+                )[0]
+            else:
+                collections = clique.assemble(files)[0]
             if len(collections) != 1:
                 raise KnownPublishError(
                     "Multiple collections {} found.".format(collections)
