@@ -150,16 +150,6 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         )
         from pymxs import runtime as rt
         instance = self._instance
-        # Every farm render has to be submitted with an explicit camera,
-        # otherwise the 3ds Max render task falls back to the active viewport
-        # (a perspective view) and the result is a wrong camera.
-        cameras = instance.data.get("cameras") or []
-        if not cameras:
-            raise PublishError(
-                "No renderable camera found on the instance, the farm render "
-                "would fall back to the active viewport. Assign a camera to "
-                "the render instance before publishing to the farm."
-            )
         job_info = copy.deepcopy(self.job_info)
         plugin_info = copy.deepcopy(self.plugin_info)
         plugin_data = {}
@@ -197,11 +187,11 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             # enable this so that V-Ray frame buffer shows up
             plugin_data["ShowFrameBuffer"] = True
 
-        # The camera was validated at the beginning of the method.
-        camera = cameras[0]
-        plugin_info["Camera0"] = camera
-        plugin_info["Camera"] = camera
-        plugin_info["Camera1"] = camera
+        if instance.data["cameras"]:
+            camera = instance.data["cameras"][0]
+            plugin_info["Camera0"] = camera
+            plugin_info["Camera"] = camera
+            plugin_info["Camera1"] = camera
 
         plugin_info["RenderWidth"] = instance.data.get(
             "resolutionWidth", rt.renderWidth)
