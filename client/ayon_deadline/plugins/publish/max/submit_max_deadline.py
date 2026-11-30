@@ -3,6 +3,8 @@ import copy
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 
+import clique
+
 from ayon_core.pipeline import AYONPyblishPluginMixin
 
 from ayon_core.pipeline.publish import PublishError
@@ -21,36 +23,6 @@ class MaxPluginInfo(object):
     IgnoreInputs: bool = field(default=True)
 
 
-def frames_to_deadline_string(frames) -> str:
-    """Convert frame numbers to a Deadline frame list.
-
-    Deadline accepts a comma separated list of frames and frame ranges, e.g.
-    ``"1001,1005-1007"``.
-
-    Args:
-        frames (Iterable[int]): Frames which are rendered.
-
-    Returns:
-        str: Frame list for the Deadline ``JobInfo.Frames`` field.
-
-    """
-    frames = sorted({int(frame) for frame in frames})
-    if not frames:
-        return ""
-    ranges = []
-    start = previous = frames[0]
-    for frame in frames[1:]:
-        if frame == previous + 1:
-            previous = frame
-            continue
-        ranges.append(
-            f"{start}-{previous}" if start != previous else str(start)
-        )
-        start = previous = frame
-    ranges.append(f"{start}-{previous}" if start != previous else str(start))
-    return ",".join(ranges)
-
-
 class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                         AYONPyblishPluginMixin):
 
@@ -66,22 +38,8 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         job_info.Plugin = instance.data.get("plugin") or "3dsmax"
 
         job_info.EnableAutoTimeout = True
-        # A frame fix renders only the frames to fix, the remaining frames are
-        # copied from the previous version by the farm publish job. The
-        # restriction is applied here, on the copy of the job info, and it is
-        # intentionally propagated to the publish metadata: the farm publish
-        # representations must list only the files the render job writes, so
-        # that `ExtractLastVersionFiles` sees the holes and fills them from the
-        # previous version. Listing the whole frame range would hide the holes
-        # and make the publish job wait for files that are never rendered.
-        frames_to_render = instance.data.get("frames_to_render")
-        if frames_to_render and not job_info.Frames:
-            job_info.Frames = frames_to_deadline_string(frames_to_render)
-            self.log.info(
-                "Rendering only the frames to fix: %s", job_info.Frames
-            )
         # already collected explicit values for rendered Frames
-        elif not job_info.Frames:
+        if not job_info.Frames:
             # Deadline requires integers in frame range
             frames = "{start}-{end}".format(
                 start=int(instance.data["frameStart"]),
@@ -116,13 +74,30 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                            "Skipping deadline submission.")
             return
 
-        # `get_job_info` restricts the render job to the frames to fix. The
-        # abstract submitter stores that job info back into the instance, and
-        # `SubmitPublishJob` builds the farm publish representations from
-        # `job_info.Frames` - so the publish instance describes only the files
-        # this job writes and the publish job copies the remaining frames of
-        # the version from the last published version.
+        self._apply_frames_to_fix(instance)
         super().process(instance)
+
+    def _apply_frames_to_fix(self, instance):
+        """Render only the frames to fix, reuse the others from last version.
+
+        Sets the same job info as 'Use Custom Frames: Reuse from Last
+        Version'. The 3ds Max addon collects 'frames_to_render' within the
+        custom frames, if any.
+        """
+        frames_to_render = instance.data.get("frames_to_render")
+        if not frames_to_render:
+            return
+
+        if set(instance.data["expectedFrameRange"]).issubset(frames_to_render):
+            # Nothing can be reused, render the full frame range
+            return
+
+        job_info = instance.data["deadline"]["job_info"]
+        job_info.Frames = clique.Collection(
+            "", "", 0, indexes=set(frames_to_render)
+        ).format("{ranges}").replace(" ", "")
+        job_info.reuse_last_version = True
+        self.log.info("Rendering only frames to fix: %s", job_info.Frames)
 
     def process_submission(self):
 
