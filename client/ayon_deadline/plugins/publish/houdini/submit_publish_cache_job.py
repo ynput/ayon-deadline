@@ -128,7 +128,8 @@ class ProcessSubmittedCacheJobOnFarm(pyblish.api.InstancePlugin,
             'publish',
             rootless_metadata_path,
             "--targets", "deadline",
-            "--targets", "farm"
+            "--targets", "farm",
+            "--progress",
         ]
 
         dependency_ids = []

@@ -205,6 +205,7 @@ class ProcessSubmittedJobOnFarm(pyblish.api.InstancePlugin,
             rootless_metadata_path,
             "--targets", "deadline",
             "--targets", "farm",
+            "--progress",
         ]
 
         server_name = instance.data["deadline"]["serverName"]
