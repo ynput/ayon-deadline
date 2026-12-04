@@ -3,9 +3,8 @@ from __future__ import annotations
 import os
 import subprocess
 import time
-import typing
 from concurrent.futures import ThreadPoolExecutor
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Any
 
 import requests
 import ayon_api
@@ -25,11 +24,6 @@ from .lib import (
     DeadlineJobInfo,
     DeadlineWebserviceError,
 )
-
-if typing.TYPE_CHECKING:
-    from typing import Union, Literal
-
-    InitialStatus = Literal["Active", "Suspended"]
 
 DEADLINE_ADDON_ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -137,8 +131,8 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
 
     def get_publish_plugin_paths(
         self,
-        host_name: Optional[str] = None
-    ) -> List[str]:
+        host_name: str | None = None
+    ) -> list[str]:
         publish_dir = os.path.join(DEADLINE_ADDON_ROOT, "plugins", "publish")
         paths = [os.path.join(publish_dir, "global")]
         if host_name:
@@ -148,13 +142,13 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
     def get_server_info_by_name(
         self,
         server_name: str,
-        local_settings: Optional[Dict[str, Any]] = None,
+        local_settings: dict[str, Any] | None = None,
     ) -> DeadlineServerInfo:
         """Returns Deadline server info by name.
 
         Args:
             server_name (str): Deadline Server name from Project Settings.
-            local_settings (Optional[Dict[str, Any]]): Deadline local
+            local_settings (dict[str, Any] | None): Deadline local
                 settings.
 
         Returns:
@@ -174,18 +168,18 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
         self,
         server_name: str,
         job_id: str,
-        local_settings: Optional[Dict[str, Any]] = None,
-    ) -> Optional[Dict[str, Any]]:
+        local_settings: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         """Get job info from Deadline.
 
         Args:
             server_name (str): Deadline Server name from project Settings.
             job_id (str): Deadline job id.
-            local_settings (Optional[Dict[str, Any]]): Deadline local
+            local_settings (dict[str, Any] | None): Deadline local
                 settings.
 
         Returns:
-            Optional[Dict[str, Any]]: Job info from Deadline.
+            dict[str, Any] | None: Job info from Deadline.
 
         """
         con_info = self.get_deadline_server_connection_info(
@@ -205,23 +199,23 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
     def submit_job(
         self,
         server_name: str,
-        plugin_info: Dict[str, Any],
-        job_info: "Union[DeadlineJobInfo, Dict[str, Any]]",
-        aux_files: Optional[List[str]] = None,
-        local_settings: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        plugin_info: dict[str, Any],
+        job_info: DeadlineJobInfo | dict[str, Any],
+        aux_files: list[str] | None = None,
+        local_settings: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """Submit job to Deadline.
 
         Args:
             server_name (str): Deadline Server name from project Settings.
             plugin_info (dict): Plugin info data.
-            job_info (Union[DeadlineJobInfo, Dict[str, Any]]): Job info data.
-            aux_files (Optional[List[str]]): List of auxiliary files.
-            local_settings (Optional[Dict[str, Any]]): Deadline local
+            job_info (DeadlineJobInfo | dict[str, Any]): Job info data.
+            aux_files (list[str] | None): List of auxiliary files.
+            local_settings (dict[str, Any] | None): Deadline local
                 settings.
 
         Returns:
-            Dict[str, Any]: Job payload, with 'response' key containing
+            dict[str, Any]: Job payload, with 'response' key containing
                 response data.
 
         """
@@ -250,25 +244,25 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
     def submit_ayon_plugin_job(
         self,
         server_name: str,
-        args: "Union[List[str], str]",
-        job_info: "Union[DeadlineJobInfo, Dict[str, Any]]",
-        aux_files: Optional[List[str]] = None,
+        args: list[str] | str,
+        job_info: DeadlineJobInfo | dict[str, Any],
+        aux_files: list[str] | None = None,
         single_frame_only: bool = True,
-        local_settings: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        local_settings: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """Submit job to Deadline using Ayon plugin.
 
         Args:
             server_name (str): Deadline Server name from settings.
-            args (Union[List[str], str]): Command line arguments.
-            job_info (Union[DeadlineJobInfo, Dict[str, Any]]): Job info data.
-            aux_files (Optional[List[str]]): List of auxiliary files.
+            args (list[str] | str): Command line arguments.
+            job_info (DeadlineJobInfo | dict[str, Any]): Job info data.
+            aux_files (list[str] | None): List of auxiliary files.
             single_frame_only (bool): Submit job for single frame only.
-            local_settings (Optional[Dict[str, Any]]): Deadline local
+            local_settings (dict[str, Any] | None): Deadline local
                 settings.
 
         Returns:
-            Dict[str, Any]: Job payload, with 'job_id' key.
+            dict[str, Any]: Job payload, with 'job_id' key.
 
         """
         if not isinstance(args, str):
@@ -294,13 +288,13 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
     def get_deadline_server_connection_info(
         self,
         server_name: str,
-        local_settings: Optional[Dict[str, Any]] = None,
+        local_settings: dict[str, Any] | None = None,
     ) -> DeadlineConnectionInfo:
         """Get Deadline server info.
 
         Args:
             server_name (str): Deadline Server name from project Settings.
-            local_settings (Optional[Dict[str, Any]]): Deadline local
+            local_settings (dict[str, Any] | None): Deadline local
                 settings.
 
         Returns:
@@ -317,7 +311,7 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
             not dl_server_info["not_verify_ssl"],
         )
 
-    def _get_local_settings(self) -> Dict[str, Any]:
+    def _get_local_settings(self) -> dict[str, Any]:
         if not self._local_settings_cache.is_valid:
             # TODO import 'get_addon_site_settings' when available
             #   in public 'ayon_api'
@@ -331,9 +325,9 @@ class DeadlineAddon(AYONAddon, IPluginPaths):
 
     def _get_server_user_auth(
         self,
-        server_info: Dict[str, Any],
-        local_settings: Optional[Dict[str, Any]] = None,
-    ) -> Optional[Tuple[str, str]]:
+        server_info: dict[str, Any],
+        local_settings: dict[str, Any] | None = None,
+    ) -> tuple[str, str] | None:
         selected_server_name = server_info["name"]
 
         require_authentication = server_info["require_authentication"]
