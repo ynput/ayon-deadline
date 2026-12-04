@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from contextlib import suppress
 from dataclasses import dataclass, field, fields
-from functools import partial
+from functools import partial, lru_cache
 import typing
 from typing import Iterable, Any
 from enum import Enum
@@ -258,6 +258,24 @@ def get_instance_job_envs(instance) -> dict[str, str]:
         env = dict(sorted(env.items()))
 
     return env
+
+
+# TODO remove when deadline requires core addon with publish '--progress'
+#   from https://github.com/ynput/ayon-core/pull/2390
+@lru_cache(maxsize=None)
+def core_supports_publish_progress() -> bool:
+    """Whether the core publish CLI has the '--progress' flag.
+
+    Backwards compatibility for older core, which fails publish jobs on the
+    unknown flag. The flag came together with 'print_progress' argument of
+    'main_cli_publish'.
+    """
+    from ayon_core.lib import is_func_signature_supported
+    from ayon_core.pipeline.publish import main_cli_publish
+
+    return is_func_signature_supported(
+        main_cli_publish, "", print_progress=True
+    )
 
 
 class DeadlineKeyValueVar(dict):

@@ -32,6 +32,7 @@ from ayon_deadline.lib import (
     JobType,
     DeadlineJobInfo,
     get_instance_job_envs,
+    core_supports_publish_progress,
 )
 
 
@@ -208,6 +209,8 @@ class ProcessSubmittedJobOnFarm(pyblish.api.InstancePlugin,
             "--targets", "deadline",
             "--targets", "farm",
         ]
+        if core_supports_publish_progress():
+            args.append("--progress")
 
         server_name = instance.data["deadline"]["serverName"]
         self.log.debug("Submitting Deadline publish job ...")
