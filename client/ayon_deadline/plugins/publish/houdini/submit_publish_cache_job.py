@@ -25,6 +25,7 @@ from ayon_deadline.lib import (
     JobType,
     DeadlineJobInfo,
     get_instance_job_envs,
+    core_supports_publish_progress,
 )
 
 
@@ -128,8 +129,10 @@ class ProcessSubmittedCacheJobOnFarm(pyblish.api.InstancePlugin,
             'publish',
             rootless_metadata_path,
             "--targets", "deadline",
-            "--targets", "farm"
+            "--targets", "farm",
         ]
+        if core_supports_publish_progress():
+            args.append("--progress")
 
         dependency_ids = []
         if job.get("_id"):
