@@ -64,6 +64,7 @@ class DeadlineSettings(BaseSettingsModel):
 
     # name(key) of selected server for project
     deadline_server: str = SettingsField(
+        "",
         title="Selected Deadline server name",
         section="---",
         scope=["project", "site"],
