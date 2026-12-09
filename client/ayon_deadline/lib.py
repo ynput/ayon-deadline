@@ -219,7 +219,10 @@ def _get_deadline_info(
         if auth:
             kwargs["auth"] = auth
         response = requests_get(endpoint, **kwargs)
-    except requests.exceptions.ConnectionError as exc:
+    except (
+        requests.exceptions.ConnectionError,
+        requests.exceptions.Timeout,
+    ) as exc:
         msg = f"Cannot connect to DL web service {endpoint}"
         log.error(msg)
         raise DeadlineWebserviceError(msg) from exc
