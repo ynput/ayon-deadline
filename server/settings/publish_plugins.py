@@ -10,7 +10,7 @@ from ayon_server.settings import (
 
 class LimitGroupsSubmodel(BaseSettingsModel):
     _layout = "compact"
-    name: str = SettingsField(title="Group Name")
+    name: str = SettingsField("", title="Group Name")
     value: list[str] = SettingsField(
         default_factory=list,
         title="Node Classes"
@@ -19,8 +19,8 @@ class LimitGroupsSubmodel(BaseSettingsModel):
 
 class EnvSearchReplaceSubmodel(BaseSettingsModel):
     _layout = "compact"
-    name: str = SettingsField(title="Name")
-    value: str = SettingsField(title="Value")
+    name: str = SettingsField("", title="Name")
+    value: str = SettingsField("", title="Value")
 
 
 class CollectAYONServerToFarmJobModel(BaseSettingsModel):
@@ -158,7 +158,7 @@ class CollectJobInfoItem(BaseSettingsModel):
             "of submission"
     )
     overrides: list[str] = SettingsField(
-        "",
+        default_factory=list,
         enum_resolver=extract_jobinfo_overrides_enum,
         title="Exposed Overrides",
         description=(
@@ -209,20 +209,22 @@ def tile_assembler_enum():
 
 class ScenePatchesSubmodel(BaseSettingsModel):
     _layout = "expanded"
-    name: str = SettingsField(title="Patch name")
-    regex: str = SettingsField(title="Patch regex")
-    line: str = SettingsField(title="Patch line")
+    name: str = SettingsField("", title="Patch name")
+    regex: str = SettingsField("", title="Patch regex")
+    line: str = SettingsField("", title="Patch line")
 
 
 class MayaSubmitDeadlineModel(BaseSettingsModel):
     """Maya-specific settings"""
 
     import_reference: bool = SettingsField(
+        False,
         title="Use Scene with Imported Reference"
     )
-    tile_priority: int = SettingsField(title="Tile Priority")
+    tile_priority: int = SettingsField(50, title="Tile Priority")
 
     tile_assembler_plugin: str = SettingsField(
+        "DraftTileAssembler",
         title="Tile Assembler Plugin",
         enum_resolver=tile_assembler_enum,
     )
@@ -232,6 +234,7 @@ class MayaSubmitDeadlineModel(BaseSettingsModel):
         title="Scene patches",
     )
     strict_error_checking: bool = SettingsField(
+        False,
         title="Disable Strict Error Check profiles"
     )
 
@@ -295,10 +298,11 @@ class HoudiniSubmitDeadlineModel(BaseSettingsModel):
     the Houdini file. These settings apply to this Houdini **Export Job**.
     """
 
-    export_priority: int = SettingsField(title="Export Priority")
-    export_chunk_size: int = SettingsField(title="Export Frames Per Task")
-    export_group: str = SettingsField(title="Export Group")
+    export_priority: int = SettingsField(50, title="Export Priority")
+    export_chunk_size: int = SettingsField(10, title="Export Frames Per Task")
+    export_group: str = SettingsField("", title="Export Group")
     export_limits: str = SettingsField(
+        "",
         title="Export Limit Groups",
         description=(
             "Enter a comma separated list of limits.\n"
@@ -307,6 +311,7 @@ class HoudiniSubmitDeadlineModel(BaseSettingsModel):
         )
     )
     export_machine_limit: int = SettingsField(
+        0,
         title="Export Machine Limit",
         description=(
             "Specifies the maximum number of machines this job can be"
@@ -324,15 +329,15 @@ class ProcessCacheJobFarmModel(BaseSettingsModel):
     or VDB products.
     """
 
-    deadline_priority: int = SettingsField(title="Priority")
-    deadline_group: str = SettingsField(title="Group")
-    deadline_pool: str = SettingsField(title="Pool")
-    deadline_department: str = SettingsField(title="Department")
+    deadline_priority: int = SettingsField(0, title="Priority")
+    deadline_group: str = SettingsField("", title="Group")
+    deadline_pool: str = SettingsField("", title="Pool")
+    deadline_department: str = SettingsField("", title="Department")
 
 
 class AOVFilterSubmodel(BaseSettingsModel):
     _layout = "expanded"
-    name: str = SettingsField(title="Host")
+    name: str = SettingsField("", title="Host")
     value: list[str] = SettingsField(
         default_factory=list,
         title="AOV regex"
@@ -342,10 +347,10 @@ class AOVFilterSubmodel(BaseSettingsModel):
 class ProcessSubmittedJobOnFarmModel(BaseSettingsModel):
     """Publish job settings"""
 
-    deadline_priority: int = SettingsField(title="Priority")
-    deadline_group: str = SettingsField(title="Group")
-    deadline_pool: str = SettingsField(title="Pool")
-    deadline_department: str = SettingsField(title="Department")
+    deadline_priority: int = SettingsField(0, title="Priority")
+    deadline_group: str = SettingsField("", title="Group")
+    deadline_pool: str = SettingsField("", title="Pool")
+    deadline_department: str = SettingsField("", title="Department")
     skip_integration_repre_list: list[str] = SettingsField(
         default_factory=list,
         title="Skip integration of representation with ext"
