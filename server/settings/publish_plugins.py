@@ -10,7 +10,7 @@ from ayon_server.settings import (
 
 class LimitGroupsSubmodel(BaseSettingsModel):
     _layout = "compact"
-    name: str = SettingsField(title="Group Name")
+    name: str = SettingsField("", title="Group Name")
     value: list[str] = SettingsField(
         default_factory=list,
         title="Node Classes"
@@ -209,9 +209,9 @@ def tile_assembler_enum():
 
 class ScenePatchesSubmodel(BaseSettingsModel):
     _layout = "expanded"
-    name: str = SettingsField(title="Patch name")
-    regex: str = SettingsField(title="Patch regex")
-    line: str = SettingsField(title="Patch line")
+    name: str = SettingsField("", title="Patch name")
+    regex: str = SettingsField("", title="Patch regex")
+    line: str = SettingsField("", title="Patch line")
 
 
 class MayaSubmitDeadlineModel(BaseSettingsModel):
@@ -337,7 +337,7 @@ class ProcessCacheJobFarmModel(BaseSettingsModel):
 
 class AOVFilterSubmodel(BaseSettingsModel):
     _layout = "expanded"
-    name: str = SettingsField(title="Host")
+    name: str = SettingsField("", title="Host")
     value: list[str] = SettingsField(
         default_factory=list,
         title="AOV regex"
