@@ -221,7 +221,7 @@ class MayaSubmitDeadlineModel(BaseSettingsModel):
         False,
         title="Use Scene with Imported Reference"
     )
-    tile_priority: int = SettingsField(0, title="Tile Priority")
+    tile_priority: int = SettingsField(50, title="Tile Priority")
 
     tile_assembler_plugin: str = SettingsField(
         "DraftTileAssembler",
@@ -298,8 +298,8 @@ class HoudiniSubmitDeadlineModel(BaseSettingsModel):
     the Houdini file. These settings apply to this Houdini **Export Job**.
     """
 
-    export_priority: int = SettingsField(0, title="Export Priority")
-    export_chunk_size: int = SettingsField(0, title="Export Frames Per Task")
+    export_priority: int = SettingsField(50, title="Export Priority")
+    export_chunk_size: int = SettingsField(10, title="Export Frames Per Task")
     export_group: str = SettingsField("", title="Export Group")
     export_limits: str = SettingsField(
         "",
