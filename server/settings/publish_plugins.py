@@ -224,7 +224,7 @@ class MayaSubmitDeadlineModel(BaseSettingsModel):
     tile_priority: int = SettingsField(0, title="Tile Priority")
 
     tile_assembler_plugin: str = SettingsField(
-        "",
+        "DraftTileAssembler",
         title="Tile Assembler Plugin",
         enum_resolver=tile_assembler_enum,
     )
