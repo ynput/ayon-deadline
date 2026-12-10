@@ -158,7 +158,7 @@ class CollectJobInfoItem(BaseSettingsModel):
             "of submission"
     )
     overrides: list[str] = SettingsField(
-        "",
+        default_factory=list,
         enum_resolver=extract_jobinfo_overrides_enum,
         title="Exposed Overrides",
         description=(
