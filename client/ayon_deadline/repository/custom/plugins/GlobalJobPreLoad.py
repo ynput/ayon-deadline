@@ -658,7 +658,7 @@ def _get_env_cache_path(job, shared_env_group):
             workers with a matching environment share a cache file.
 
     Returns:
-        Optional[str]: Path of the shared JSON cache file. 'None' when its
+        str | None: Path of the shared JSON cache file. 'None' when its
             location can't be determined or created, in which case the caller
             falls back to a worker private environment file.
     """
@@ -691,7 +691,7 @@ def _get_shared_environments(export_path, timeout, extract_to):
             the path it receives.
 
     Returns:
-        Optional[dict[str, str]]: Extracted environment variables.
+        dict[str, str] | None: Extracted environment variables.
     """
     status, token = _acquire_env_cache_lock(export_path, timeout)
     if status == _LOCK_ACQUIRED:
@@ -758,7 +758,7 @@ def _read_env_cache(export_path):
         export_path (str): Path to the shared cache file.
 
     Returns:
-        Optional[dict[str, str]]: Environment variables or 'None' when the
+        dict[str, str] | None: Environment variables or 'None' when the
             file is missing or unusable, so that the caller falls back to a
             private extraction instead of failing the job.
     """
@@ -828,7 +828,7 @@ def _acquire_env_cache_lock(export_path, timeout):
         timeout (int): Seconds to wait for the current lock owner.
 
     Returns:
-        tuple[str, Optional[str]]: Status and, when acquired, the token
+        tuple[str, str | None]: Status and, when acquired, the token
             identifying our ownership of the lock file:
             - '_LOCK_ACQUIRED': run the extraction, then release the lock.
             - '_LOCK_CACHE_READY': the cache file is there, just read it.
@@ -1212,7 +1212,7 @@ def _get_ayon_api_key_from_additional_servers(config, server):
         server2:port@APIKEY2
 
     Returns:
-        Optional[str]: If the server URL is found in the additional servers
+        str | None: If the server URL is found in the additional servers
             then return the API key for that server.
 
     """

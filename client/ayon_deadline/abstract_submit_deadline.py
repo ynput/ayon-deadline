@@ -5,13 +5,14 @@ It provides Deadline JobInfo data class.
 
 """
 from __future__ import annotations
+
 import json.decoder
 from abc import abstractmethod
 import getpass
 import os
 from datetime import datetime
 from copy import deepcopy
-from typing import Any, Optional
+from typing import Any
 import clique
 
 import requests
@@ -88,12 +89,12 @@ class AbstractSubmitDeadline(
 
     def __init__(self, *args, **kwargs):
         super(AbstractSubmitDeadline, self).__init__(*args, **kwargs)
-        self._instance: Optional[pyblish.api.Instance] = None
+        self._instance: pyblish.api.Instance | None = None
         self._deadline_url = None
-        self.scene_path: Optional[str] = None
-        self.job_info: Optional[PublishDeadlineJobInfo] = None
-        self.plugin_info: Optional[dict[str, Any]] = None
-        self.aux_files: Optional[list[str]] = None
+        self.scene_path: str | None = None
+        self.job_info: PublishDeadlineJobInfo | None = None
+        self.plugin_info: dict[str, Any] | None = None
+        self.aux_files: list[str] | None = None
 
     def process(self, instance):
         """Plugin entry point."""
@@ -284,7 +285,7 @@ class AbstractSubmitDeadline(
 
     @abstractmethod
     def get_job_info(
-        self, job_info: Optional[PublishDeadlineJobInfo] = None, **kwargs
+        self, job_info: PublishDeadlineJobInfo | None = None, **kwargs
     ):
         """Return filled Deadline JobInfo.
 

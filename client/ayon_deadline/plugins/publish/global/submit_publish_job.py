@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """Submit publishing job to farm."""
+from __future__ import annotations
+
 import os
 import json
 import re
 import getpass
 from copy import deepcopy
-from typing import List, Any
+from typing import Any
 
 import clique
 import ayon_api
@@ -79,7 +81,7 @@ class ProcessSubmittedJobOnFarm(pyblish.api.InstancePlugin,
             file should be generated. It's assumed that this will also be
             final folder containing the output files.
 
-        - ext (str, Optional): The extension (including `.`) that is required
+        - ext (str | None): The extension (including `.`) that is required
             in the output filename to be picked up for image sequence
             publishing.
 
@@ -493,7 +495,7 @@ class ProcessSubmittedJobOnFarm(pyblish.api.InstancePlugin,
             version (int): override version from instance if exists
 
         Returns:
-            Optional[str]: publish folder where rendered and published files
+            str | None: publish folder where rendered and published files
                 will be stored based on 'publish' template
 
         """
@@ -570,7 +572,7 @@ class ProcessSubmittedJobOnFarm(pyblish.api.InstancePlugin,
     def _add_rendered_dependencies(
         self,
         anatomy: Anatomy,
-        instances: List[dict[str, Any]],
+        instances: list[dict[str, Any]],
         job_info: DeadlineJobInfo,
     ) -> None:
         """Adds all expected rendered files as Job dependencies.
