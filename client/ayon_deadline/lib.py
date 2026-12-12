@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from contextlib import suppress
 from dataclasses import dataclass, field, fields
-from functools import partial
+from functools import partial, lru_cache
 import typing
-from typing import Optional, List, Tuple, Any, Dict, Iterable
+from typing import Iterable, Any
 from enum import Enum
 
 import requests
@@ -12,7 +12,9 @@ import requests
 from ayon_core.lib import Logger
 
 if typing.TYPE_CHECKING:
-    from typing import Union, Self
+    from typing import Self, Literal
+
+    InitialStatus = Literal["Active", "Suspended"]
 
 
 # describes list of product typed used for plugin filtering for farm publishing
@@ -60,10 +62,10 @@ class DeadlineConnectionInfo:
 
 @dataclass
 class DeadlineServerInfo:
-    pools: List[str]
-    limit_groups: List[str]
-    groups: List[str]
-    machines: List[str]
+    pools: list[str]
+    limit_groups: list[str]
+    groups: list[str]
+    machines: list[str]
 
 
 class DeadlineWebserviceError(Exception):
@@ -78,7 +80,7 @@ class JobType(str, Enum):
     PUBLISH = "publish"
     REMOTE = "remote"
 
-    def get_job_env(self) -> Dict[str, str]:
+    def get_job_env(self) -> dict[str, str]:
         return {
             "AYON_PUBLISH_JOB": str(int(self == JobType.PUBLISH)),
             "AYON_RENDER_JOB": str(int(self == JobType.RENDER)),
@@ -87,7 +89,7 @@ class JobType(str, Enum):
 
     @classmethod
     def get(
-        cls, value: Any, default: Optional[Any] = None
+        cls, value: Any, default: Any = None
     ) -> "JobType":
         try:
             return cls(value)
@@ -99,21 +101,21 @@ class JobType(str, Enum):
 
 def get_deadline_pools(
     webservice_url: str,
-    auth: Optional[Tuple[str, str]] = None,
-    verify: Optional[bool] = None,
-    log: Optional[Logger] = None,
-) -> List[str]:
+    auth: tuple[str, str] | None = None,
+    verify: bool | None = None,
+    log: Logger | None = None,
+) -> list[str]:
     """Get pools from Deadline API.
 
     Args:
         webservice_url (str): Server url.
-        auth (Optional[Tuple[str, str]]): Tuple containing username,
+        auth (tuple[str, str] | None): Tuple containing username,
             password
-        verify(Optional[bool]): Whether to verify the TLS certificate
+        verify(bool | None): Whether to verify the TLS certificate
             of the Deadline Web Service.
-        log (Optional[Logger]): Logger to log errors to, if provided.
+        log (Logger | None): Logger to log errors to, if provided.
     Returns:
-        List[str]: Limit Groups.
+        list[str]: Limit Groups.
 
     Raises:
         RuntimeError: If deadline webservice is unreachable.
@@ -125,21 +127,21 @@ def get_deadline_pools(
 
 def get_deadline_groups(
     webservice_url: str,
-    auth: Optional[Tuple[str, str]] = None,
-    verify: Optional[bool] = None,
-    log: Optional[Logger] = None,
-) -> List[str]:
+    auth: tuple[str, str] | None = None,
+    verify: bool | None = None,
+    log: Logger | None = None,
+) -> list[str]:
     """Get Groups from Deadline API.
 
     Args:
         webservice_url (str): Server url.
-        auth (Optional[Tuple[str, str]]): Tuple containing username,
+        auth (tuple[str, str] | None): Tuple containing username,
             password
-        verify(Optional[bool]): Whether to verify the TLS certificate
+        verify(bool | None): Whether to verify the TLS certificate
             of the Deadline Web Service.
-        log (Optional[Logger]): Logger to log errors to, if provided.
+        log (Logger | None): Logger to log errors to, if provided.
     Returns:
-        List[str]: Limit Groups.
+        list[str]: Limit Groups.
 
     Raises:
         RuntimeError: If deadline webservice_url is unreachable.
@@ -151,21 +153,21 @@ def get_deadline_groups(
 
 def get_deadline_limit_groups(
     webservice_url: str,
-    auth: Optional[Tuple[str, str]] = None,
-    verify: Optional[bool] = None,
-    log: Optional[Logger] = None,
-) -> List[str]:
+    auth: tuple[str, str] | None = None,
+    verify: bool | None = None,
+    log: Logger | None = None,
+) -> list[str]:
     """Get Limit Groups from Deadline API.
 
     Args:
         webservice_url (str): Server url.
-        auth (Optional[Tuple[str, str]]): Tuple containing username,
+        auth (tuple[str, str] | None): Tuple containing username,
             password
-        verify(Optional[bool]): Whether to verify the TLS certificate
+        verify(bool | None): Whether to verify the TLS certificate
             of the Deadline Web Service.
-        log (Optional[Logger]): Logger to log errors to, if provided.
+        log (Logger | None): Logger to log errors to, if provided.
     Returns:
-        List[str]: Limit Groups.
+        list[str]: Limit Groups.
 
     Raises:
         RuntimeError: If deadline webservice_url is unreachable.
@@ -176,21 +178,21 @@ def get_deadline_limit_groups(
 
 def get_deadline_workers(
     webservice_url: str,
-    auth: Optional[Tuple[str, str]] = None,
-    verify: Optional[bool] = None,
-    log: Optional[Logger] = None,
-) -> List[str]:
+    auth: tuple[str, str] | None = None,
+    verify: bool | None = None,
+    log: Logger | None = None,
+) -> list[str]:
     """Get Workers (eg.machine names) from Deadline API.
 
     Args:
         webservice_url (str): Server url.
-        auth (Optional[Tuple[str, str]]): Tuple containing username,
+        auth (tuple[str, str] | None): Tuple containing username,
             password
-        verify(Optional[bool]): Whether to verify the TLS certificate
+        verify(bool | None): Whether to verify the TLS certificate
             of the Deadline Web Service.
-        log (Optional[Logger]): Logger to log errors to, if provided.
+        log (Logger | None): Logger to log errors to, if provided.
     Returns:
-        List[str]: Limit Groups.
+        list[str]: Limit Groups.
 
     Raises:
         RuntimeError: If deadline webservice_url is unreachable.
@@ -202,10 +204,10 @@ def get_deadline_workers(
 
 def _get_deadline_info(
     endpoint: str,
-    auth: Optional[Tuple[str, str]],
-    verify: Optional[bool],
+    auth: tuple[str, str] | None,
+    verify: bool | None,
     item_type: str,
-    log: Optional[Logger],
+    log: Logger | None,
 ):
     from .abstract_submit_deadline import requests_get
 
@@ -219,7 +221,10 @@ def _get_deadline_info(
         if auth:
             kwargs["auth"] = auth
         response = requests_get(endpoint, **kwargs)
-    except requests.exceptions.ConnectionError as exc:
+    except (
+        requests.exceptions.ConnectionError,
+        requests.exceptions.Timeout,
+    ) as exc:
         msg = f"Cannot connect to DL web service {endpoint}"
         log.error(msg)
         raise DeadlineWebserviceError(msg) from exc
@@ -235,7 +240,7 @@ def _get_deadline_info(
 #   should be moved to './pipeline' and used from there.
 #   - This file is imported in `ayon_deadline/addon.py` which should not
 #     have any pipeline logic.
-def get_instance_job_envs(instance) -> "dict[str, str]":
+def get_instance_job_envs(instance) -> dict[str, str]:
     """Add all job environments as specified on the instance and context.
 
     Any instance `job_env` vars will override the context `job_env` vars.
@@ -256,6 +261,24 @@ def get_instance_job_envs(instance) -> "dict[str, str]":
         env = dict(sorted(env.items()))
 
     return env
+
+
+# TODO remove when deadline requires core addon with publish '--progress'
+#   from https://github.com/ynput/ayon-core/pull/2390
+@lru_cache(maxsize=None)
+def core_supports_publish_progress() -> bool:
+    """Whether the core publish CLI has the '--progress' flag.
+
+    Backwards compatibility for older core, which fails publish jobs on the
+    unknown flag. The flag came together with 'print_progress' argument of
+    'main_cli_publish'.
+    """
+    from ayon_core.lib import is_func_signature_supported
+    from ayon_core.pipeline.publish import main_cli_publish
+
+    return is_func_signature_supported(
+        main_cli_publish, "", print_progress=True
+    )
 
 
 class DeadlineKeyValueVar(dict):
@@ -310,7 +333,7 @@ class DeadlineIndexedVar(dict):
             key += "{}"
         self._key = key
 
-    def serialize(self) -> Dict[str, str]:
+    def serialize(self) -> dict[str, str]:
         return {
             self._key.format(index): value
             for index, value in sorted(self.items())
@@ -335,7 +358,7 @@ class DeadlineIndexedVar(dict):
         for value in values:
             self.append(value)
 
-    def update(self, data: Dict[int, str]):
+    def update(self, data: dict[int, str]):
         # Force the integer key check
         for key, value in data.items():
             self.__setitem__(key, value)
@@ -380,183 +403,183 @@ class DeadlineJobInfo:
     # General
     Name: str = field(default="Untitled")
     # Default: '0'
-    Frames: Optional[str] = field(default=None)
+    Frames: str | None = field(default=None)
     # Default: empty
-    Comment: Optional[str] = field(default=None)
+    Comment: str | None = field(default=None)
     # Default: empty
-    Department: Optional[str] = field(default=None)
+    Department: str | None = field(default=None)
     # Default: empty
-    BatchName: Optional[str] = field(default=None)
-    UserName: Optional[str] = field(default=None)
-    MachineName: Optional[str] = field(default=None)
+    BatchName: str | None = field(default=None)
+    UserName: str | None = field(default=None)
+    MachineName: str | None = field(default=None)
     # Default: "none"
-    Pool: Optional[str] = field(default=None)
-    SecondaryPool: Optional[str] = field(default=None)
+    Pool: str | None = field(default=None)
+    SecondaryPool: str | None = field(default=None)
     # Default: "none"
-    Group: Optional[str] = field(default=None)
+    Group: str | None = field(default=None)
     Priority: int | None = field(default=None)
     ChunkSize: int | None = field(default=None)
     ConcurrentTasks: int | None = field(default=None)
     # Default: "true"
-    LimitConcurrentTasksToNumberOfCpus: Optional[bool] = field(default=None)
+    LimitConcurrentTasksToNumberOfCpus: bool | None = field(default=None)
     OnJobComplete: str | None = field(default=None)
     # Default: false
-    SynchronizeAllAuxiliaryFiles: Optional[bool] = field(default=None)
+    SynchronizeAllAuxiliaryFiles: bool | None = field(default=None)
     # Default: false
-    ForceReloadPlugin: Optional[bool] = field(default=None)
+    ForceReloadPlugin: bool | None = field(default=None)
     # Default: false
-    Sequential: Optional[bool] = field(default=None)
+    Sequential: bool | None = field(default=None)
     # Default: false
-    SuppressEvents: Optional[bool] = field(default=None)
+    SuppressEvents: bool | None = field(default=None)
     # Default: false
-    Protected: Optional[bool] = field(default=None)
-    InitialStatus: "InitialStatus" = field(default="Active")
-    NetworkRoot: Optional[str] = field(default=None)
+    Protected: bool | None = field(default=None)
+    InitialStatus: InitialStatus = field(default="Active")
+    NetworkRoot: str | None = field(default=None)
 
     # Timeouts
     # Default: 0
-    MinRenderTimeSeconds: Optional[int] = field(default=None)
+    MinRenderTimeSeconds: int | None = field(default=None)
     # Default: 0
-    MinRenderTimeMinutes: Optional[int] = field(default=None)
+    MinRenderTimeMinutes: int | None = field(default=None)
     # Default: 0
-    TaskTimeoutSeconds: Optional[int] = field(default=None)
+    TaskTimeoutSeconds: int | None = field(default=None)
     # Default: 0
-    TaskTimeoutMinutes: Optional[int] = field(default=None)
+    TaskTimeoutMinutes: int | None = field(default=None)
     # Default: 0
-    StartJobTimeoutSeconds: Optional[int] = field(default=None)
+    StartJobTimeoutSeconds: int | None = field(default=None)
     # Default: 0
-    StartJobTimeoutMinutes: Optional[int] = field(default=None)
+    StartJobTimeoutMinutes: int | None = field(default=None)
     # Default: 0
-    InitializePluginTimeoutSeconds: Optional[int] = field(default=None)
+    InitializePluginTimeoutSeconds: int | None = field(default=None)
     # Default: 'Error'
     # Options: 'Error', 'Notify', 'ErrorAndNotify', 'Complete'
-    OnTaskTimeout: Optional[str] = field(default=None)
+    OnTaskTimeout: str | None = field(default=None)
     # Default: false
-    EnableTimeoutsForScriptTasks: Optional[bool] = field(default=None)
+    EnableTimeoutsForScriptTasks: bool | None = field(default=None)
     # Default: false
-    EnableFrameTimeouts: Optional[bool] = field(default=None)
+    EnableFrameTimeouts: bool | None = field(default=None)
     # Default: false
-    EnableAutoTimeout: Optional[bool] = field(default=None)
+    EnableAutoTimeout: bool | None = field(default=None)
 
     # Interruptible
-    Interruptible: Optional[bool] = field(default=None)  # Default: false
-    InterruptiblePercentage: Optional[int] = field(default=None)
-    RemTimeThreshold: Optional[int] = field(default=None)
+    Interruptible: bool | None = field(default=None)  # Default: false
+    InterruptiblePercentage: int | None = field(default=None)
+    RemTimeThreshold: int | None = field(default=None)
 
     # Notifications
     # Default: blank (comma-separated list of users)
-    NotificationTargets: Optional[str] = field(default=None)
+    NotificationTargets: str | None = field(default=None)
     # Default: false
-    ClearNotificationTargets: Optional[bool] = field(default=None)
+    ClearNotificationTargets: bool | None = field(default=None)
     # Default: blank (comma-separated list of email addresses)
-    NotificationEmails: Optional[str] = field(default=None)
-    OverrideNotificationMethod: Optional[bool] = field(
+    NotificationEmails: str | None = field(default=None)
+    OverrideNotificationMethod: bool | None = field(
         default=None)  # Default: false
     # Default: false
-    EmailNotification: Optional[bool] = field(default=None)
+    EmailNotification: bool | None = field(default=None)
     # Default: false
-    PopupNotification: Optional[bool] = field(default=None)
+    PopupNotification: bool | None = field(default=None)
     # Default: blank
-    NotificationNote: Optional[str] = field(default=None)
+    NotificationNote: str | None = field(default=None)
 
     # Machine Limit
     # Default: 0
-    MachineLimit: Optional[int] = field(default=None)
+    MachineLimit: int | None = field(default=None)
     # Default -1.0
-    MachineLimitProgress: Optional[float] = field(default=None)
+    MachineLimitProgress: float | None = field(default=None)
     # Default blank (comma-separated list)
-    Whitelist: Optional[List[str]] = field(default_factory=list)
+    Whitelist: list[str] | None = field(default_factory=list)
     # Default blank (comma-separated list)
-    Blacklist: Optional[List[str]] = field(default_factory=list)
+    Blacklist: list[str] | None = field(default_factory=list)
 
     # Limits
     # Default: blank
-    LimitGroups: Optional[List[str]] = field(default_factory=list)
+    LimitGroups: list[str] = field(default_factory=list)
 
     # Dependencies
     # Default: blank
-    JobDependencies: List[str] = field(default_factory=list)
+    JobDependencies: list[str] = field(default_factory=list)
     # Default: -1
-    JobDependencyPercentage: Optional[int] = field(default=None)
+    JobDependencyPercentage: int | None = field(default=None)
     # Default: false
-    IsFrameDependent: Optional[bool] = field(default=None)
+    IsFrameDependent: bool | None = field(default=None)
     # Default: 0
-    FrameDependencyOffsetStart: Optional[int] = field(default=None)
+    FrameDependencyOffsetStart: int | None = field(default=None)
     # Default: 0
-    FrameDependencyOffsetEnd: Optional[int] = field(default=None)
+    FrameDependencyOffsetEnd: int | None = field(default=None)
     # Default: true
-    ResumeOnCompleteDependencies: Optional[bool] = field(default=True)
+    ResumeOnCompleteDependencies: bool | None = field(default=True)
     # Default: false
-    ResumeOnDeletedDependencies: Optional[bool] = field(default=False)
+    ResumeOnDeletedDependencies: bool | None = field(default=False)
     # Default: false
-    ResumeOnFailedDependencies: Optional[bool] = field(default=False)
+    ResumeOnFailedDependencies: bool | None = field(default=False)
     # Default: blank (comma-separated list)
-    RequiredAssets: Optional[str] = field(default=None)
+    RequiredAssets: str | None = field(default=None)
     # Default: blank (comma-separated list)
-    ScriptDependencies: Optional[str] = field(default=None)
+    ScriptDependencies: str | None = field(default=None)
 
     # Failure Detection
     # Default: false
-    OverrideJobFailureDetection: Optional[bool] = field(default=False)
+    OverrideJobFailureDetection: bool | None = field(default=False)
     # 0..x
-    FailureDetectionJobErrors: Optional[int] = field(default=None)
+    FailureDetectionJobErrors: int | None = field(default=None)
     # Default: false
-    OverrideTaskFailureDetection: Optional[bool] = field(default=False)
+    OverrideTaskFailureDetection: bool | None = field(default=False)
     # 0..x
-    FailureDetectionTaskErrors: Optional[int] = field(default=None)
+    FailureDetectionTaskErrors: int | None = field(default=None)
     # Default: false
-    IgnoreBadJobDetection: Optional[bool] = field(default=False)
+    IgnoreBadJobDetection: bool | None = field(default=False)
     # Default: false
-    SendJobErrorWarning: Optional[bool] = field(default=False)
+    SendJobErrorWarning: bool | None = field(default=False)
 
     # Cleanup
     # Default: false
-    DeleteOnComplete: Optional[bool] = field(default=False)
+    DeleteOnComplete: bool | None = field(default=False)
     # Default: false
-    ArchiveOnComplete: Optional[bool] = field(default=False)
+    ArchiveOnComplete: bool | None = field(default=False)
     # Default: false
-    OverrideAutoJobCleanup: Optional[bool] = field(default=False)
-    OverrideJobCleanup: Optional[bool] = field(default=None)
+    OverrideAutoJobCleanup: bool | None = field(default=False)
+    OverrideJobCleanup: bool | None = field(default=None)
     # Default: false (not clear)
-    JobCleanupDays: Optional[int] = field(default=None)
-    OverrideJobCleanupType: Optional[str] = field(default=None)
+    JobCleanupDays: int | None = field(default=None)
+    OverrideJobCleanupType: str | None = field(default=None)
 
     # Scheduling
     # Default: 'None'
     # Options: 'None', 'Once', 'Daily', 'Custom'
-    ScheduledType: Optional[str] = field(default=None)
+    ScheduledType: str | None = field(default=None)
     # <dd/MM/yyyy HH:mm>
-    ScheduledStartDateTime: Optional[str] = field(default=None)
+    ScheduledStartDateTime: str | None = field(default=None)
     # Default: 1
-    ScheduledDays: Optional[int] = field(default=1)
+    ScheduledDays: int | None = field(default=1)
     # <dd:hh:mm:ss>
-    JobDelay: Optional[str] = field(default=None)
+    JobDelay: str | None = field(default=None)
     # <Day of the Week><Start/Stop>Time=<HH:mm:ss>
-    Scheduled: Optional[str] = field(default=None)
+    Scheduled: str | None = field(default=None)
 
     # Scripts
     # Default: blank
-    PreJobScript: Optional[str] = field(default=None)
+    PreJobScript: str | None = field(default=None)
     # Default: blank
-    PostJobScript: Optional[str] = field(default=None)
+    PostJobScript: str | None = field(default=None)
     # Default: blank
-    PreTaskScript: Optional[str] = field(default=None)
+    PreTaskScript: str | None = field(default=None)
     # Default: blank
-    PostTaskScript: Optional[str] = field(default=None)
+    PostTaskScript: str | None = field(default=None)
 
     # Event Opt-Ins
     # Default blank (comma-separated list)
-    EventOptIns: Optional[str] = field(default=None)
+    EventOptIns: str | None = field(default=None)
 
     # Environment
     EnvironmentKeyValue: DeadlineKeyValueVar = field(
         default_factory=_partial_key_value("EnvironmentKeyValue"))
     # Default: false
-    IncludeEnvironment: Optional[bool] = field(default=False)
+    IncludeEnvironment: bool | None = field(default=False)
     # Default: false
-    UseJobEnvironmentOnly: Optional[bool] = field(default=False)
+    UseJobEnvironmentOnly: bool | None = field(default=False)
     # Default blank
-    CustomPluginDirectory: Optional[str] = field(default=None)
+    CustomPluginDirectory: str | None = field(default=None)
 
     # Job Extra Info
     ExtraInfo: DeadlineIndexedVar = field(
@@ -565,7 +588,7 @@ class DeadlineJobInfo:
         default_factory=_partial_key_value("ExtraInfoKeyValue"))
 
     # Default false
-    OverrideTaskExtraInfoNames: Optional[bool] = field(default=False)
+    OverrideTaskExtraInfoNames: bool | None = field(default=False)
 
     TaskExtraInfoName: DeadlineIndexedVar = field(
         default_factory=_partial_indexed("TaskExtraInfoName"))
@@ -684,7 +707,7 @@ class DeadlineJobInfo:
         return output
 
     def _fill_serialize_value(
-        self, key: str, value: Any, output: Dict[str, Any]
+        self, key: str, value: Any, output: dict[str, Any]
     ) -> Any:
         if isinstance(value, (DeadlineIndexedVar, DeadlineKeyValueVar)):
             output.update(value.serialize())
@@ -699,15 +722,15 @@ class PublishDeadlineJobInfo(DeadlineJobInfo):
     """Contains additional AYON variables from Settings for internal logic."""
 
     # AYON custom fields used for Settings
-    publish_job_state : Optional[str] = field(default=None)
-    use_published: Optional[bool] = field(default=None)
-    use_asset_dependencies: Optional[bool] = field(default=None)
-    use_workfile_dependency: Optional[bool] = field(default=None)
-    reuse_last_version: Optional[bool] = field(default=None)
+    publish_job_state : str | None = field(default=None)
+    use_published: bool | None = field(default=None)
+    use_asset_dependencies: bool | None = field(default=None)
+    use_workfile_dependency: bool | None = field(default=None)
+    reuse_last_version: bool | None = field(default=None)
 
     @classmethod
     def from_attribute_values(
-        cls, data: Dict[str, Any]
+        cls, data: dict[str, Any]
     ) -> "Self":
         return cls(**{
             "ChunkSize": data["chunk_size"],
@@ -744,7 +767,7 @@ class PublishDeadlineJobInfo(DeadlineJobInfo):
             self.EnvironmentKeyValue[key] = value
 
     def _fill_serialize_value(
-        self, key: str, value: Any, output: Dict[str, Any]
+        self, key: str, value: Any, output: dict[str, Any]
     ):
         if key not in (
             "publish_job_state",
@@ -756,7 +779,7 @@ class PublishDeadlineJobInfo(DeadlineJobInfo):
             super()._fill_serialize_value(key, value, output)
 
     @staticmethod
-    def _sanitize(value) -> "Union[str, List[str], None]":
+    def _sanitize(value) -> str | list[str] | None:
         if isinstance(value, str):
             if value == "none":
                 return None

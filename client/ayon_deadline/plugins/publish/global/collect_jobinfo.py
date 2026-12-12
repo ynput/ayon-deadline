@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
+from __future__ import annotations
+
 import json
 from datetime import datetime
-from typing import Optional
 
 import pyblish.api
 import semver
@@ -511,7 +512,7 @@ class CollectJobInfo(pyblish.api.InstancePlugin, AYONPyblishPluginMixin):
     def _get_publish_use_custom_frames_value(
         cls,
         instance_data
-    ) -> Optional[str]:
+    ) -> str | None:
         return (
             instance_data.get("publish_attributes", {})
                          .get("CollectJobInfo", {})

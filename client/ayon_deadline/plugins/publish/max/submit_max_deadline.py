@@ -3,9 +3,11 @@ import copy
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 
+import clique
+
 from ayon_core.pipeline import AYONPyblishPluginMixin
 
-from ayon_core.pipeline.publish import KnownPublishError
+from ayon_core.pipeline.publish import PublishError
 from ayon_max.api.lib import (
     get_current_renderer,
     get_multipass_setting
@@ -72,7 +74,30 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                            "Skipping deadline submission.")
             return
 
+        self._apply_frames_to_fix(instance)
         super().process(instance)
+
+    def _apply_frames_to_fix(self, instance):
+        """Render only the frames to fix, reuse the others from last version.
+
+        Sets the same job info as 'Use Custom Frames: Reuse from Last
+        Version'. The 3ds Max addon collects 'frames_to_render' within the
+        custom frames, if any.
+        """
+        frames_to_render = instance.data.get("frames_to_render")
+        if not frames_to_render:
+            return
+
+        if set(instance.data["expectedFrameRange"]).issubset(frames_to_render):
+            # Nothing can be reused, render the full frame range
+            return
+
+        job_info = instance.data["deadline"]["job_info"]
+        job_info.Frames = clique.Collection(
+            "", "", 0, indexes=set(frames_to_render)
+        ).format("{ranges}").replace(" ", "")
+        job_info.reuse_last_version = True
+        self.log.info("Rendering only frames to fix: %s", job_info.Frames)
 
     def process_submission(self):
 
@@ -81,7 +106,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
 
         files = instance.data["expectedFiles"]
         if not files:
-            raise KnownPublishError("No Render Elements found!")
+            raise PublishError("No Render Elements found!")
         first_file = next(self._iter_expected_files(files))
         output_dir = Path(first_file).parent.as_posix()
         instance.data["outputDir"] = output_dir
@@ -137,10 +162,10 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
 
         files = instance.data.get("expectedFiles")
         if not files:
-            raise KnownPublishError("No render elements found")
+            raise PublishError("No render elements found")
         first_file = next(self._iter_expected_files(files), None)
         if first_file is None:
-            raise KnownPublishError(
+            raise PublishError(
                 "No expected render files found. When V-Ray renders with "
                 "separate render channels the scene needs at least one render "
                 "element, otherwise there is nothing to render to."
@@ -234,10 +259,10 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
 
         files = instance.data.get("expectedFiles")
         if not files:
-            raise KnownPublishError("No render elements found")
+            raise PublishError("No render elements found")
         first_file = next(self._iter_expected_files(files), None)
         if first_file is None:
-            raise KnownPublishError(
+            raise PublishError(
                 "No expected render files found. When V-Ray renders with "
                 "separate render channels the scene needs at least one render "
                 "element, otherwise there is nothing to render to."
@@ -267,7 +292,13 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         job_info_list = []
         plugin_info_list = []
         instance = self._instance
-        cameras = instance.data.get("cameras", [])
+        cameras = instance.data.get("cameras") or []
+        if not cameras:
+            raise PublishError(
+                "No renderable camera found on the instance, nothing to "
+                "submit for multi-camera rendering. Assign at least one "
+                "camera to the render instance before publishing to the farm."
+            )
         renderer = instance.data["renderer"]
         plugin_data = {}
         multipass = get_multipass_setting(renderer, project_settings)
