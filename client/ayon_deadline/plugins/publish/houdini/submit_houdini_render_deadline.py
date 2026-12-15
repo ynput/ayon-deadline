@@ -508,8 +508,9 @@ class HoudiniSubmitDeadlineUsdRender(HoudiniSubmitDeadline):
                 dependency_job_ids=tile_job_ids,
                 use_dcc_plugin=False,
             )
-            stitch_job_info.Name = stitch_job_info.Name.replace(
-                "[RENDER]", "[STITCH]")
+            stitch_job_info.Name = "{} {}".format(
+                stitch_job_info.Name.replace("[RENDER]", "[STITCH]"),
+                os.path.basename(filepath))
             stitch_job_info.IsFrameDependent = not single_frame
             stitch_job_info.ChunkSize = 1
             stitch_job_info.OutputDirectory.clear()
