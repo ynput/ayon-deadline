@@ -464,7 +464,12 @@ class HoudiniSubmitDeadlineUsdRender(HoudiniSubmitDeadline):
         verify = instance.data["deadline"]["verify"]
         dependency_job_ids = [job_id] if job_id else []
         frame = instance.data["frameStartHandle"]
-        single_frame = frame == instance.data["frameEndHandle"]
+        # job_info.Frames is only set for custom frames. A tile job ignores
+        # them and renders TileJobFrame, so they get one job per tile.
+        single_frame = (
+            not job_info.Frames
+            and frame == instance.data["frameEndHandle"]
+        )
 
         if single_frame:
             # A Deadline tile job, one task per tile. Its tasks are tiles, not
