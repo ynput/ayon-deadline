@@ -41,11 +41,13 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         # already collected explicit values for rendered Frames
         if not job_info.Frames:
             # Deadline requires integers in frame range
-            frames = "{start}-{end}".format(
-                start=int(instance.data["frameStart"]),
-                end=int(instance.data["frameEnd"])
+            start_frame = instance.data.get(
+                "frameStartHandle", instance.data["frameStart"]
             )
-            job_info.Frames = frames
+            end_frame = instance.data.get(
+                "frameEndHandle", instance.data["frameEnd"]
+            )
+            job_info.Frames = f"{int(start_frame)}-{int(end_frame)}"
 
         # do not add expected files for multiCamera
         if instance.data.get("multiCamera"):
@@ -88,7 +90,11 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         if not frames_to_render:
             return
 
-        if set(instance.data["expectedFrameRange"]).issubset(frames_to_render):
+        expected_frames = (
+            instance.data.get("customFrameRange")
+            or instance.data["expectedFrameRange"]
+        )
+        if set(expected_frames).issubset(frames_to_render):
             # Nothing can be reused, render the full frame range
             return
 
