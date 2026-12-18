@@ -305,22 +305,23 @@ class NukeSubmitDeadline(
             padding = "%0{}d".format(len(pparts) - 1)
             file = pparts[0] + padding + pparts[-1]
 
-        # shift start frame by 1 if slate is present
-        if instance.data.get("slate"):
-            start_frame -= 1
-
         # in case input path was single file (video or image)
         if "%" not in file:
             instance.data["expectedFiles"].append(filepath)
             return
 
         # a movie path with a frame token (older Write nodes) is written
-        #  as one file named by the first frame
+        #  as one file named by the first rendered frame; a slate is
+        #  inside the movie, so it does not change the name
         if is_single_file_output(filepath):
             instance.data["expectedFiles"].append(
                 os.path.join(dirname, (file % start_frame)).replace(
                     "\\", "/"))
             return
+
+        # shift start frame by 1 if slate is present
+        if instance.data.get("slate"):
+            start_frame -= 1
 
         # add sequence files to expected files
         for i in range(start_frame, (end_frame + 1)):

@@ -48,7 +48,7 @@ class _Instance:
     ("/r/renderMain.mov", False, ["/r/renderMain.mov"]),
     # older Write node: one movie named by the first frame
     ("/r/renderMain.####.mov", False, ["/r/renderMain.1001.mov"]),
-    ("/r/renderMain.%04d.mov", True, ["/r/renderMain.1000.mov"]),
+    ("/r/renderMain.%04d.mov", True, ["/r/renderMain.1001.mov"]),
     ("/r/renderMain.####.exr", False,
      ["/r/renderMain.1001.exr", "/r/renderMain.1002.exr"]),
 ])
