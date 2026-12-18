@@ -14,15 +14,22 @@ from ayon_deadline.lib import MAX_CHUNK_SIZE
 
 # Frame number tokens of a Nuke Write path: `####` or `%04d` / `%d`
 FRAME_TOKEN_REGEX = re.compile(r"#+|%0?\d*d")
+# Movie containers of Nuke writers (same as 'MOVIE_EXTENSIONS' of ayon-nuke)
+MOVIE_EXTENSIONS = {
+    ".mov", ".mp4", ".m4v", ".mkv", ".webm", ".avi", ".mxf", ".gif"
+}
 
 
 def is_single_file_output(path):
-    """Return True when the render path has no frame number token.
+    """Return True when the render output is one file for the whole range.
 
-    Such output (e.g. a movie) is written into one file for the whole
-    frame range.
+    That is a movie (by extension, also when an older Write node still has
+    a frame token in its path) or any path without a frame number token.
     """
-    return not FRAME_TOKEN_REGEX.search(os.path.basename(path))
+    filename = os.path.basename(path)
+    if os.path.splitext(filename)[1].lower() in MOVIE_EXTENSIONS:
+        return True
+    return not FRAME_TOKEN_REGEX.search(filename)
 
 
 @dataclass
@@ -178,7 +185,7 @@ class NukeSubmitDeadline(
         # A single file output (e.g. a movie) cannot be split into chunks,
         #  each task would write into the same file. Render it in one task.
         if is_single_file_output(render_path):
-            self.log.debug(
+            self.log.info(
                 "Single file output, rendering in one task: {}".format(
                     render_path))
             job_info.ChunkSize = MAX_CHUNK_SIZE
