@@ -37,3 +37,24 @@ def _load_plugin_module():
 def test_is_single_file_output(path, expected):
     module = _load_plugin_module()
     assert module.is_single_file_output(path) is expected
+
+
+class _Instance:
+    def __init__(self, slate=False):
+        self.data = {"render_target": "farm", "slate": slate}
+
+
+@pytest.mark.parametrize("path, slate, expected", [
+    ("/r/renderMain.mov", False, ["/r/renderMain.mov"]),
+    # older Write node: one movie named by the first frame
+    ("/r/renderMain.####.mov", False, ["/r/renderMain.1001.mov"]),
+    ("/r/renderMain.%04d.mov", True, ["/r/renderMain.1000.mov"]),
+    ("/r/renderMain.####.exr", False,
+     ["/r/renderMain.1001.exr", "/r/renderMain.1002.exr"]),
+])
+def test_expected_files(path, slate, expected):
+    module = _load_plugin_module()
+    instance = _Instance(slate)
+    module.NukeSubmitDeadline._expected_files(
+        None, instance, path, 1001, 1002)
+    assert instance.data["expectedFiles"] == expected
