@@ -16,6 +16,7 @@ class ValidateDeadlinePools(OptionalPyblishPluginMixin,
     """
 
     label = "Validate Deadline Pools"
+    section_label = "Deadline"
     order = pyblish.api.ValidatorOrder
     families = FARM_FAMILIES
     optional = True

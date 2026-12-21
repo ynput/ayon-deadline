@@ -18,6 +18,7 @@ class ValidateDeadlineJobInfo(
     """
 
     label = "Validate Deadline JobInfo"
+    section_label = "Deadline"
     order = pyblish.api.ValidatorOrder
     families = FARM_FAMILIES
     optional = True
