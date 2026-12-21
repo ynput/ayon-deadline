@@ -28,6 +28,7 @@ from ayon_core.pipeline.publish.lib import (
 )
 from ayon_core.pipeline.farm.tools import iter_expected_files
 from ayon_core.lib import is_in_tests
+from ayon_deadline.constants import DEADLINE_SECTION_LABEL
 from ayon_deadline.lib import PublishDeadlineJobInfo
 
 JSONDecodeError = getattr(json.decoder, "JSONDecodeError", ValueError)
@@ -83,7 +84,7 @@ class AbstractSubmitDeadline(
     """Class abstracting access to Deadline."""
 
     label = "Submit to Deadline"
-    section_label = "Deadline"
+    section_label = DEADLINE_SECTION_LABEL
     order = pyblish.api.IntegratorOrder + 0.1
 
     import_reference = False

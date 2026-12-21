@@ -6,6 +6,7 @@ from ayon_core.pipeline import (
 )
 from ayon_core.pipeline.farm.pyblish_functions import \
     convert_frames_str_to_list
+from ayon_deadline.constants import DEADLINE_SECTION_LABEL
 from ayon_deadline.lib import FARM_FAMILIES
 
 
@@ -18,7 +19,7 @@ class ValidateDeadlineJobInfo(
     """
 
     label = "Validate Deadline JobInfo"
-    section_label = "Deadline"
+    section_label = DEADLINE_SECTION_LABEL
     order = pyblish.api.ValidatorOrder
     families = FARM_FAMILIES
     optional = True
