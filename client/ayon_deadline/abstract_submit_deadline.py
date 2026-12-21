@@ -83,6 +83,7 @@ class AbstractSubmitDeadline(
     """Class abstracting access to Deadline."""
 
     label = "Submit to Deadline"
+    section_label = "Deadline"
     order = pyblish.api.IntegratorOrder + 0.1
 
     import_reference = False

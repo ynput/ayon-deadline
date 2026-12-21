@@ -48,6 +48,7 @@ class CollectJobInfo(pyblish.api.InstancePlugin, AYONPyblishPluginMixin):
 
     order = pyblish.api.CollectorOrder + 0.420
     label = "Collect Deadline JobInfo"
+    section_label = "Deadline"
 
     families = FARM_FAMILIES
     targets = ["local"]
