@@ -154,11 +154,12 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
 
         # as 3dsmax has version with different languages
         plugin_data["Language"] = "ENU"
+        camera_tag = instance.data.get("cameraFilenameTag", "")
         renderer_class = get_current_renderer()
 
         renderer = str(renderer_class).split(":")[0]
         plugin_data = self._collect_render_output(
-            renderer, project_settings, plugin_data
+            renderer, project_settings, plugin_data, camera=camera_tag
         )
         if renderer == "Redshift_Renderer":
             plugin_data["redshift_SeparateAovFiles"] = instance.data.get(
@@ -184,6 +185,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             instance.data["expectedFiles"],
             instance.data["original_workfile_pattern"],
             os.path.splitext(published_workfile)[0],
+            camera_tag=camera_tag,
         )
         self.log.debug("plugin data:{}".format(plugin_data))
         plugin_info.update(plugin_data)
@@ -191,7 +193,9 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         return job_info, plugin_info
 
     @staticmethod
-    def _collect_render_output(renderer, project_settings, plugin_data):
+    def _collect_render_output(
+        renderer, project_settings, plugin_data, camera=""
+    ):
         """Collect the render element output paths for the Deadline plugin.
 
         The paths come from `RenderProducts` so the submission reuses the
@@ -204,6 +208,8 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             renderer (str): The name of the current renderer.
             project_settings (dict): The project settings.
             plugin_data (dict): The dictionary to populate with output paths.
+            camera (str, optional): Sanitized camera tag to include in element
+                filenames when rendering per camera. Defaults to "".
 
         Returns:
             dict: Updated plugin_data with render output paths.
@@ -226,7 +232,9 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             if not element_name or not filepath:
                 continue
             expected_files = products.get_expected_files(
-                filepath, [reference_frame], element_name, renderer)
+                filepath, [reference_frame], element_name, renderer,
+                camera=camera,
+            )
             if not expected_files:
                 continue
             expected_path = Path(expected_files[0])
@@ -268,7 +276,8 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             self,
             expected_files: dict,
             original_workfile: str,
-            publish_workfile: str
+            publish_workfile: str,
+            camera_tag: str = "",
         ) -> str:
         """Temporary function to provide pre-load maxscript for deadline
         submission. This is a workaround for Deadline issue where it
@@ -278,17 +287,35 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             expected_files (dict): A dictionary of expected rendered files.
             original_workfile (str): The original workfile name pattern.
             publish_workfile (str): The published workfile name pattern.
+            camera_tag (str, optional): Sanitized camera tag to append to
+                render output filenames for per-camera jobs. Defaults to "".
 
         Returns:
             str: Maxscript code as a string.
         """
 
         max_script = f"""
+    fn AppendCameraTag filepath camera_tag =
+    (
+        if camera_tag == "" or filepath == undefined or filepath == "" do return filepath
+        dir_path = getFilenamePath filepath
+        file_stem = getFilenameFile filepath
+        file_ext = getFilenameType filepath
+        has_trailing_dot = (file_stem.count > 0 and file_stem[file_stem.count] == ".")
+        while file_stem.count > 0 and file_stem[file_stem.count] == "." do
+        (
+            file_stem = substring file_stem 1 (file_stem.count - 1)
+        )
+        suffix = if has_trailing_dot then "." else ""
+        return dir_path + file_stem + "." + camera_tag + suffix + file_ext
+    )
+
     fn PublishWorkfileRenderOutput =
     (
         rendererName = renderers.production as string
         original_workfile = "{original_workfile}"
         publish_workfile = "{publish_workfile}"
+        camera_tag = "{camera_tag}"
 
         if matchPattern rendererName pattern:"V_Ray*" then
         (
@@ -300,7 +327,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_filename = renderers.production.V_Ray_settings.output_rawfilename
                         new_filename = substituteString original_filename original_workfile publish_workfile
-                        renderers.production.V_Ray_settings.output_rawfilename = new_filename
+                        renderers.production.V_Ray_settings.output_rawfilename = AppendCameraTag new_filename camera_tag
                     )
                 )
 
@@ -310,7 +337,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_Aovfilename = renderers.production.V_Ray_settings.output_splitfilename
                         new_aovfilename = substituteString original_Aovfilename original_workfile publish_workfile
-                        renderers.production.V_Ray_settings.output_splitfilename = new_aovfilename
+                        renderers.production.V_Ray_settings.output_splitfilename = AppendCameraTag new_aovfilename camera_tag
                     )
                 )
             )
@@ -322,7 +349,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_filename = renderers.production.output_rawfilename
                         new_filename = substituteString original_filename original_workfile publish_workfile
-                        renderers.production.output_rawfilename = new_filename
+                        renderers.production.output_rawfilename = AppendCameraTag new_filename camera_tag
                     )
                 )
 
@@ -332,7 +359,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_Aovfilename = renderers.production.output_splitfilename
                         new_aovfilename = substituteString original_Aovfilename original_workfile publish_workfile
-                        renderers.production.output_splitfilename = new_aovfilename
+                        renderers.production.output_splitfilename = AppendCameraTag new_aovfilename camera_tag
                     )
                 )
             )
@@ -340,18 +367,33 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         else if matchPattern rendererName pattern:"Arnold*" then (
             original_filename = rendOutputFilename
             new_filename = substituteString original_filename original_workfile publish_workfile
-            rendOutputFilename = new_filename
+            rendOutputFilename = AppendCameraTag new_filename camera_tag
             aovmgr = renderers.production.AOVManager
             original_arnold_filename = aovmgr.outputPath
             new_arnold_filename = substituteString original_arnold_filename original_workfile publish_workfile
             aovmgr.outputPath = new_arnold_filename
+            if camera_tag != "" and aovmgr.drivers != undefined do
+            (
+                for d in aovmgr.drivers do
+                (
+                    if d.filenameSuffix != undefined and d.filenameSuffix != "" do
+                    (
+                        s = d.filenameSuffix
+                        while s.count > 0 and s[s.count] == "." do
+                        (
+                            s = substring s 1 (s.count - 1)
+                        )
+                        d.filenameSuffix = s + "." + camera_tag + "."
+                    )
+                )
+            )
 
         )
         else
         (
             original_filename = rendOutputFilename
             new_filename = substituteString original_filename original_workfile publish_workfile
-            rendOutputFilename = new_filename
+            rendOutputFilename = AppendCameraTag new_filename camera_tag
 
             rnMgr = maxOps.GetCurRenderElementMgr()
             if rnMgr != undefined do
@@ -365,7 +407,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                         if originAovfilename != undefined and originAovfilename != "" do
                         (
                             newAovfilename = substituteString originAovfilename original_workfile publish_workfile
-                            rnMgr.SetRenderElementFileName i newAovfilename
+                            rnMgr.SetRenderElementFileName i (AppendCameraTag newAovfilename camera_tag)
                         )
                     )
                 )
@@ -382,7 +424,12 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         first_file = next(self._iter_expected_files(expected_files))
         render_dir = Path(os.path.dirname(first_file))
         render_dir.mkdir(parents=True, exist_ok=True)
-        script_path = render_dir / "pre_load_max_script.ms"
+        script_name = (
+            f"pre_load_max_script_{camera_tag}.ms"
+            if camera_tag
+            else "pre_load_max_script.ms"
+        )
+        script_path = render_dir / script_name
         script_path = os.path.normpath(script_path.as_posix())
 
         try:
