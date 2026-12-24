@@ -8,10 +8,6 @@ import clique
 from ayon_core.pipeline import AYONPyblishPluginMixin
 
 from ayon_core.pipeline.publish import PublishError
-from ayon_max.api.lib import (
-    get_current_renderer,
-    get_multipass_setting
-)
 from ayon_deadline import abstract_submit_deadline
 
 
@@ -44,11 +40,6 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             start_frame = instance.data["frameStart"]
             end_frame = instance.data["frameEnd"]
             job_info.Frames = f"{int(start_frame)}-{int(end_frame)}"
-
-        # do not add expected files for multiCamera
-        if instance.data.get("multiCamera"):
-            job_info.OutputDirectory.clear()
-            job_info.OutputFilename.clear()
 
         return job_info
 
@@ -124,25 +115,13 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         project_settings = instance.context.data["project_settings"]
         auth = self._instance.data["deadline"]["auth"]
         verify = self._instance.data["deadline"]["verify"]
-        if instance.data.get("multiCamera"):
-            self.log.debug("Submitting jobs for multiple cameras..")
-            payload = self._use_published_name_for_multiples(
-                payload_data, project_settings)
-            job_infos, plugin_infos = payload
-            for job_info, plugin_info in zip(job_infos, plugin_infos):
-                self.submit(
-                    self.assemble_payload(job_info, plugin_info),
-                    auth=auth,
-                    verify=verify
-                )
-        else:
-            payload = self._use_published_name(payload_data, project_settings)
-            job_info, plugin_info = payload
-            self.submit(
-                self.assemble_payload(job_info, plugin_info),
-                auth=auth,
-                verify=verify
-            )
+        payload = self._use_published_name(payload_data, project_settings)
+        job_info, plugin_info = payload
+        self.submit(
+            self.assemble_payload(job_info, plugin_info),
+            auth=auth,
+            verify=verify
+        )
 
     def _use_published_name(self, data, project_settings):
         # Not all hosts can import these modules.
@@ -175,11 +154,12 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
 
         # as 3dsmax has version with different languages
         plugin_data["Language"] = "ENU"
+        camera_tag = instance.data.get("cameraFilenameTag", "")
         renderer_class = get_current_renderer()
 
         renderer = str(renderer_class).split(":")[0]
         plugin_data = self._collect_render_output(
-            renderer, project_settings, plugin_data
+            renderer, project_settings, plugin_data, camera=camera_tag
         )
         if renderer == "Redshift_Renderer":
             plugin_data["redshift_SeparateAovFiles"] = instance.data.get(
@@ -205,146 +185,17 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             instance.data["expectedFiles"],
             instance.data["original_workfile_pattern"],
             os.path.splitext(published_workfile)[0],
+            camera_tag=camera_tag,
         )
         self.log.debug("plugin data:{}".format(plugin_data))
         plugin_info.update(plugin_data)
 
         return job_info, plugin_info
 
-    def get_job_info_through_camera(self, camera):
-        """Get the job parameters for deadline submission when
-        multi-camera is enabled.
-        Args:
-            infos(dict): a dictionary with job info.
-        """
-        instance = self._instance
-        context = instance.context
-        job_info = copy.deepcopy(self.job_info)
-        exp = instance.data.get("expectedFiles")
-
-        src_filepath = context.data["currentFile"]
-        src_filename = os.path.basename(src_filepath)
-        job_info.Name = "%s - %s - %s" % (
-            src_filename, instance.name, camera)
-        for filepath in self._iter_expected_files(exp):
-            if camera not in filepath:
-                continue
-            job_info.OutputDirectory += os.path.dirname(filepath)
-            job_info.OutputFilename += os.path.basename(filepath)
-
-        return job_info
-        # set the output filepath with the relative camera
-
-    def get_plugin_info_through_camera(self, camera, project_settings):
-        """Get the plugin parameters for deadline submission when
-        multi-camera is enabled.
-        Args:
-            camera (str): The camera name.
-            project_settings (dict): The project settings.
-        """
-        instance = self._instance
-        # set the target camera
-        plugin_info = copy.deepcopy(self.plugin_info)
-
-        plugin_data = {}
-        # set the output filepath with the relative camera
-        if instance.data.get("multiCamera"):
-            scene_filepath = instance.context.data["currentFile"]
-            scene_filename = os.path.basename(scene_filepath)
-            scene_directory = os.path.dirname(scene_filepath)
-            current_filename, ext = os.path.splitext(scene_filename)
-            camera_name = camera.replace(":", "_")
-            camera_scene_name = f"{current_filename}_{camera_name}{ext}"
-            camera_scene_filepath = os.path.join(
-                scene_directory, f"_{current_filename}", camera_scene_name)
-            plugin_data["SceneFile"] = camera_scene_filepath
-
-        files = instance.data.get("expectedFiles")
-        if not files:
-            raise PublishError("No render elements found")
-        first_file = next(self._iter_expected_files(files), None)
-        if first_file is None:
-            raise PublishError(
-                "No expected render files found. When V-Ray renders with "
-                "separate render channels the scene needs at least one render "
-                "element, otherwise there is nothing to render to."
-            )
-        renderer_class = get_current_renderer()
-
-        renderer = str(renderer_class).split(":")[0]
-        plugin_data = self._collect_render_output(
-            renderer, project_settings, plugin_data
-        )
-
-        if camera:
-            # set the default camera and target camera
-            # (weird parameters from max)
-            plugin_data["Camera"] = camera
-
-        plugin_info.update(plugin_data)
-        return plugin_info
-
-    def _use_published_name_for_multiples(self, data, project_settings):
-        """Process the parameters submission for deadline when
-            user enables multi-cameras option.
-        Args:
-            job_info_list (list): A list of multiple job infos
-            plugin_info_list (list): A list of multiple plugin infos
-        """
-        job_info_list = []
-        plugin_info_list = []
-        instance = self._instance
-        cameras = instance.data.get("cameras") or []
-        if not cameras:
-            raise PublishError(
-                "No renderable camera found on the instance, nothing to "
-                "submit for multi-camera rendering. Assign at least one "
-                "camera to the render instance before publishing to the farm."
-            )
-        renderer = instance.data["renderer"]
-        plugin_data = {}
-        multipass = get_multipass_setting(renderer, project_settings)
-        if multipass:
-            plugin_data["DisableMultipass"] = 0
-        else:
-            plugin_data["DisableMultipass"] = 1
-        for cam in cameras:
-            job_info = self.get_job_info_through_camera(cam)
-            plugin_info = self.get_plugin_info_through_camera(
-                cam, project_settings)
-            plugin_info.update(plugin_data)
-            job_info_list.append(job_info)
-            plugin_info_list.append(plugin_info)
-
-        return job_info_list, plugin_info_list
-
-    def from_published_scene(self, replace_in_path=True):
-        """Check and use scene workfile for rendering only when multi-camera
-        farm submission is enabled.
-
-        When rendering multi-camera scenes we can't render published workfiles
-        because X - so we require the work area workfile to be used to
-        support Y.
-
-        Args:
-            replace_in_path (bool, optional): Whether to replace the scene path
-                with the published scene path. Defaults to True.
-
-        Returns:
-            str: Published scene path.
-        """
-        instance = self._instance
-        if instance.data.get("multiCamera"):
-            self.log.warning(
-                "Use published workfile for rendering "
-                "not supported for multi-camera."
-            )
-            replace_in_path = False
-
-        return super().from_published_scene(replace_in_path=replace_in_path)
-
     @staticmethod
-    def _collect_render_output(renderer, project_settings, plugin_data):
+    def _collect_render_output(
+        renderer, project_settings, plugin_data, camera=""
+    ):
         """Collect the render element output paths for the Deadline plugin.
 
         The paths come from `RenderProducts` so the submission reuses the
@@ -357,6 +208,8 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             renderer (str): The name of the current renderer.
             project_settings (dict): The project settings.
             plugin_data (dict): The dictionary to populate with output paths.
+            camera (str, optional): Sanitized camera tag to include in element
+                filenames when rendering per camera. Defaults to "".
 
         Returns:
             dict: Updated plugin_data with render output paths.
@@ -379,7 +232,9 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             if not element_name or not filepath:
                 continue
             expected_files = products.get_expected_files(
-                filepath, [reference_frame], element_name, renderer)
+                filepath, [reference_frame], element_name, renderer,
+                camera=camera,
+            )
             if not expected_files:
                 continue
             expected_path = Path(expected_files[0])
@@ -421,7 +276,8 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             self,
             expected_files: dict,
             original_workfile: str,
-            publish_workfile: str
+            publish_workfile: str,
+            camera_tag: str = "",
         ) -> str:
         """Temporary function to provide pre-load maxscript for deadline
         submission. This is a workaround for Deadline issue where it
@@ -431,17 +287,35 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             expected_files (dict): A dictionary of expected rendered files.
             original_workfile (str): The original workfile name pattern.
             publish_workfile (str): The published workfile name pattern.
+            camera_tag (str, optional): Sanitized camera tag to append to
+                render output filenames for per-camera jobs. Defaults to "".
 
         Returns:
             str: Maxscript code as a string.
         """
 
         max_script = f"""
+    fn AppendCameraTag filepath camera_tag =
+    (
+        if camera_tag == "" or filepath == undefined or filepath == "" do return filepath
+        dir_path = getFilenamePath filepath
+        file_stem = getFilenameFile filepath
+        file_ext = getFilenameType filepath
+        has_trailing_dot = (file_stem.count > 0 and file_stem[file_stem.count] == ".")
+        while file_stem.count > 0 and file_stem[file_stem.count] == "." do
+        (
+            file_stem = substring file_stem 1 (file_stem.count - 1)
+        )
+        suffix = if has_trailing_dot then "." else ""
+        return dir_path + file_stem + "." + camera_tag + suffix + file_ext
+    )
+
     fn PublishWorkfileRenderOutput =
     (
         rendererName = renderers.production as string
         original_workfile = "{original_workfile}"
         publish_workfile = "{publish_workfile}"
+        camera_tag = "{camera_tag}"
 
         if matchPattern rendererName pattern:"V_Ray*" then
         (
@@ -453,7 +327,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_filename = renderers.production.V_Ray_settings.output_rawfilename
                         new_filename = substituteString original_filename original_workfile publish_workfile
-                        renderers.production.V_Ray_settings.output_rawfilename = new_filename
+                        renderers.production.V_Ray_settings.output_rawfilename = AppendCameraTag new_filename camera_tag
                     )
                 )
 
@@ -463,7 +337,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_Aovfilename = renderers.production.V_Ray_settings.output_splitfilename
                         new_aovfilename = substituteString original_Aovfilename original_workfile publish_workfile
-                        renderers.production.V_Ray_settings.output_splitfilename = new_aovfilename
+                        renderers.production.V_Ray_settings.output_splitfilename = AppendCameraTag new_aovfilename camera_tag
                     )
                 )
             )
@@ -475,7 +349,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_filename = renderers.production.output_rawfilename
                         new_filename = substituteString original_filename original_workfile publish_workfile
-                        renderers.production.output_rawfilename = new_filename
+                        renderers.production.output_rawfilename = AppendCameraTag new_filename camera_tag
                     )
                 )
 
@@ -485,7 +359,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                     (
                         original_Aovfilename = renderers.production.output_splitfilename
                         new_aovfilename = substituteString original_Aovfilename original_workfile publish_workfile
-                        renderers.production.output_splitfilename = new_aovfilename
+                        renderers.production.output_splitfilename = AppendCameraTag new_aovfilename camera_tag
                     )
                 )
             )
@@ -493,18 +367,33 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         else if matchPattern rendererName pattern:"Arnold*" then (
             original_filename = rendOutputFilename
             new_filename = substituteString original_filename original_workfile publish_workfile
-            rendOutputFilename = new_filename
+            rendOutputFilename = AppendCameraTag new_filename camera_tag
             aovmgr = renderers.production.AOVManager
             original_arnold_filename = aovmgr.outputPath
             new_arnold_filename = substituteString original_arnold_filename original_workfile publish_workfile
             aovmgr.outputPath = new_arnold_filename
+            if camera_tag != "" and aovmgr.drivers != undefined do
+            (
+                for d in aovmgr.drivers do
+                (
+                    if d.filenameSuffix != undefined and d.filenameSuffix != "" do
+                    (
+                        s = d.filenameSuffix
+                        while s.count > 0 and s[s.count] == "." do
+                        (
+                            s = substring s 1 (s.count - 1)
+                        )
+                        d.filenameSuffix = s + "." + camera_tag + "."
+                    )
+                )
+            )
 
         )
         else
         (
             original_filename = rendOutputFilename
             new_filename = substituteString original_filename original_workfile publish_workfile
-            rendOutputFilename = new_filename
+            rendOutputFilename = AppendCameraTag new_filename camera_tag
 
             rnMgr = maxOps.GetCurRenderElementMgr()
             if rnMgr != undefined do
@@ -518,7 +407,7 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                         if originAovfilename != undefined and originAovfilename != "" do
                         (
                             newAovfilename = substituteString originAovfilename original_workfile publish_workfile
-                            rnMgr.SetRenderElementFileName i newAovfilename
+                            rnMgr.SetRenderElementFileName i (AppendCameraTag newAovfilename camera_tag)
                         )
                     )
                 )
@@ -535,7 +424,12 @@ class MaxSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
         first_file = next(self._iter_expected_files(expected_files))
         render_dir = Path(os.path.dirname(first_file))
         render_dir.mkdir(parents=True, exist_ok=True)
-        script_path = render_dir / "pre_load_max_script.ms"
+        script_name = (
+            f"pre_load_max_script_{camera_tag}.ms"
+            if camera_tag
+            else "pre_load_max_script.ms"
+        )
+        script_path = render_dir / script_name
         script_path = os.path.normpath(script_path.as_posix())
 
         try:
