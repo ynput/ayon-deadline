@@ -333,7 +333,6 @@ class MayaSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
                 payload_plugin_info["OutputFilePrefix"]
             )[0]
 
-            new_job_info.update(tiles_data["JobInfo"])
             new_plugin_info.update(tiles_data["PluginInfo"])
 
             self.log.debug("hashing {} - {}".format(file_index, file))
@@ -346,10 +345,12 @@ class MayaSubmitDeadline(abstract_submit_deadline.AbstractSubmitDeadline,
             new_job_info.ExtraInfo[0] = file_hash
             new_job_info.ExtraInfo[1] = file
 
-            frame_payloads[frame] = self.assemble_payload(
+            tile_payload = self.assemble_payload(
                 job_info=new_job_info,
                 plugin_info=new_plugin_info
             )
+            tile_payload["JobInfo"].update(tiles_data["JobInfo"])
+            frame_payloads[frame] = tile_payload
             file_index += 1
 
         self.log.debug(
@@ -768,7 +769,7 @@ def _format_tiles(
             right = (tile_x * w_space) - 1
 
             # Job info
-            key = "OutputFilename{}".format(index)
+            key = "OutputFilename{}Tile{}".format(index, tile)
             out["JobInfo"][key] = new_filename
 
             # Plugin Info
