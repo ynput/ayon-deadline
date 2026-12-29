@@ -4,6 +4,7 @@ from ayon_core.pipeline import (
     PublishXmlValidationError,
     OptionalPyblishPluginMixin
 )
+from ayon_deadline.constants import DEADLINE_SECTION_LABEL
 from ayon_deadline.lib import FARM_FAMILIES, get_deadline_pools
 
 
@@ -16,6 +17,7 @@ class ValidateDeadlinePools(OptionalPyblishPluginMixin,
     """
 
     label = "Validate Deadline Pools"
+    section_label = DEADLINE_SECTION_LABEL
     order = pyblish.api.ValidatorOrder
     families = FARM_FAMILIES
     optional = True

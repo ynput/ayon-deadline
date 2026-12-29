@@ -5,13 +5,14 @@ It provides Deadline JobInfo data class.
 
 """
 from __future__ import annotations
+
 import json.decoder
 from abc import abstractmethod
 import getpass
 import os
 from datetime import datetime
 from copy import deepcopy
-from typing import Any, Optional
+from typing import Any
 import clique
 
 import requests
@@ -27,6 +28,7 @@ from ayon_core.pipeline.publish.lib import (
 )
 from ayon_core.pipeline.farm.tools import iter_expected_files
 from ayon_core.lib import is_in_tests
+from ayon_deadline.constants import DEADLINE_SECTION_LABEL
 from ayon_deadline.lib import PublishDeadlineJobInfo
 
 JSONDecodeError = getattr(json.decoder, "JSONDecodeError", ValueError)
@@ -82,18 +84,19 @@ class AbstractSubmitDeadline(
     """Class abstracting access to Deadline."""
 
     label = "Submit to Deadline"
+    section_label = DEADLINE_SECTION_LABEL
     order = pyblish.api.IntegratorOrder + 0.1
 
     import_reference = False
 
     def __init__(self, *args, **kwargs):
         super(AbstractSubmitDeadline, self).__init__(*args, **kwargs)
-        self._instance: Optional[pyblish.api.Instance] = None
+        self._instance: pyblish.api.Instance | None = None
         self._deadline_url = None
-        self.scene_path: Optional[str] = None
-        self.job_info: Optional[PublishDeadlineJobInfo] = None
-        self.plugin_info: Optional[dict[str, Any]] = None
-        self.aux_files: Optional[list[str]] = None
+        self.scene_path: str | None = None
+        self.job_info: PublishDeadlineJobInfo | None = None
+        self.plugin_info: dict[str, Any] | None = None
+        self.aux_files: list[str] | None = None
 
     def process(self, instance):
         """Plugin entry point."""
@@ -141,33 +144,45 @@ class AbstractSubmitDeadline(
         # TODO: Find a way that's more generic and not render type specific
         #  This is currently only HoudiniSubmitDeadline-specific
         if instance.data.get("splitRender"):
-            dependency_job_ids = []
-            if job_id:
-                self.log.info("Splitting export and render in two jobs")
-                self.log.info("Export job id: %s", job_id)
-                dependency_job_ids = [job_id]
-            # When submitting a render job separate from the export job,
-            # we do not want to use the DCC's DL plugin. Instead, we
-            # want to use the renderer's dedicated DL plugin.
-            # The `get_job_info` method should be responsible for setting
-            # the correct DL plugin for the render job. For implementation
-            # examples, check `HoudiniSubmitDeadline.get_job_info`.
-            render_job_info = self.get_job_info(
-                job_info=job_info,
-                dependency_job_ids=dependency_job_ids,
-                use_dcc_plugin=False
-            )
-            render_plugin_info = self.get_plugin_info(job_type="render")
-            payload = self.assemble_payload(
-                job_info=render_job_info,
-                plugin_info=render_plugin_info
-            )
-            auth = instance.data["deadline"]["auth"]
-            verify = instance.data["deadline"]["verify"]
-            render_job_id = self.submit(payload, auth, verify)
+            self._submit_split_render_jobs(instance, job_id, job_info)
 
-            instance.data["deadline"]["job_info"] = deepcopy(render_job_info)
-            self.log.info("Render job id: %s", render_job_id)
+    def _submit_split_render_jobs(
+        self, instance, job_id, job_info
+    ):
+        """Submit render job(s) depending on the export job.
+
+        Default submits one render job using the renderer's dedicated DL
+        plugin (see `HoudiniSubmitDeadline.get_job_info` for how the
+        plugin swap is wired via `use_dcc_plugin=False`). Override to
+        submit multiple — e.g. tile rendering fans out N jobs.
+        """
+        dependency_job_ids = []
+        if job_id:
+            self.log.info("Splitting export and render in two jobs")
+            self.log.info("Export job id: %s", job_id)
+            dependency_job_ids = [job_id]
+        # When submitting a render job separate from the export job,
+        # we do not want to use the DCC's DL plugin. Instead, we
+        # want to use the renderer's dedicated DL plugin.
+        # The `get_job_info` method should be responsible for setting
+        # the correct DL plugin for the render job. For implementation
+        # examples, check `HoudiniSubmitDeadline.get_job_info`.
+        render_job_info = self.get_job_info(
+            job_info=job_info,
+            dependency_job_ids=dependency_job_ids,
+            use_dcc_plugin=False
+        )
+        render_plugin_info = self.get_plugin_info(job_type="render")
+        payload = self.assemble_payload(
+            job_info=render_job_info,
+            plugin_info=render_plugin_info
+        )
+        auth = instance.data["deadline"]["auth"]
+        verify = instance.data["deadline"]["verify"]
+        render_job_id = self.submit(payload, auth, verify)
+
+        instance.data["deadline"]["job_info"] = deepcopy(render_job_info)
+        self.log.info("Render job id: %s", render_job_id)
 
     def _set_scene_path(
         self,
@@ -284,7 +299,7 @@ class AbstractSubmitDeadline(
 
     @abstractmethod
     def get_job_info(
-        self, job_info: Optional[PublishDeadlineJobInfo] = None, **kwargs
+        self, job_info: PublishDeadlineJobInfo | None = None, **kwargs
     ):
         """Return filled Deadline JobInfo.
 

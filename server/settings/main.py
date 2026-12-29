@@ -34,8 +34,8 @@ async def defined_deadline_ws_name_enum_resolver(
 class ServerItemSubmodel(BaseSettingsModel):
     """Connection info about configured DL servers."""
     _layout = "expanded"
-    name: str = SettingsField(title="Name")
-    value: str = SettingsField(title="Url")
+    name: str = SettingsField("", title="Name")
+    value: str = SettingsField("", title="Url")
     require_authentication: bool = SettingsField(
         False, title="Require authentication")
     not_verify_ssl: bool = SettingsField(
@@ -64,6 +64,7 @@ class DeadlineSettings(BaseSettingsModel):
 
     # name(key) of selected server for project
     deadline_server: str = SettingsField(
+        "",
         title="Selected Deadline server name",
         section="---",
         scope=["project", "site"],

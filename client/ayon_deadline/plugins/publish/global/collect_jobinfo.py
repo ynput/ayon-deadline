@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
+from __future__ import annotations
+
 import json
 from datetime import datetime
-from typing import Optional
 
 import pyblish.api
 import semver
@@ -21,6 +22,7 @@ from ayon_core.pipeline.publish import (
 from ayon_core.lib.profiles_filtering import filter_profiles
 from ayon_core.addon import AddonsManager
 
+from ayon_deadline.constants import DEADLINE_SECTION_LABEL
 from ayon_deadline.lib import (
     FARM_FAMILIES,
     MAX_CHUNK_SIZE,
@@ -47,6 +49,7 @@ class CollectJobInfo(pyblish.api.InstancePlugin, AYONPyblishPluginMixin):
 
     order = pyblish.api.CollectorOrder + 0.420
     label = "Collect Deadline JobInfo"
+    section_label = DEADLINE_SECTION_LABEL
 
     families = FARM_FAMILIES
     targets = ["local"]
@@ -511,7 +514,7 @@ class CollectJobInfo(pyblish.api.InstancePlugin, AYONPyblishPluginMixin):
     def _get_publish_use_custom_frames_value(
         cls,
         instance_data
-    ) -> Optional[str]:
+    ) -> str | None:
         return (
             instance_data.get("publish_attributes", {})
                          .get("CollectJobInfo", {})

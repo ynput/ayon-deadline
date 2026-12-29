@@ -14,7 +14,7 @@ import re
 import os
 import platform
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 ######################################################################
 # This is the function that Deadline calls to get an instance of the
@@ -62,8 +62,11 @@ class AyonDeadlinePlugin(DeadlinePlugin):
             "SingleFramesOnly", False)
         self.LogInfo("Single Frames Only: %s" % self.SingleFramesOnly)
 
+        # Optional label of the publish plugin being processed, e.g.
+        #   'Progress: 42% | Extract Review | renderMain'
         self.AddStdoutHandlerCallback(
-            ".*Progress: (\\d+)%.*").HandleCallback += self.HandleProgress
+            ".*Progress: (\\d+)%(?: \\| (.+))?"
+        ).HandleCallback += self.HandleProgress
 
     def RenderExecutable(self):
         job = self.GetJob()
@@ -158,3 +161,6 @@ class AyonDeadlinePlugin(DeadlinePlugin):
     def HandleProgress(self):
         progress = float(self.GetRegexMatch(1))
         self.SetProgress(progress)
+        status = self.GetRegexMatch(2)
+        if status:
+            self.SetStatusMessage(status)

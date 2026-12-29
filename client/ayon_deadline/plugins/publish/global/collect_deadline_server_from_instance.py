@@ -8,7 +8,7 @@ data.
 TODOS:
 - Don't store deadline url, but use server name instead.
 """
-from typing import Optional
+from __future__ import annotations
 
 import pyblish.api
 from ayon_core.pipeline.publish import PublishError
@@ -67,7 +67,7 @@ class CollectDeadlineServerFromInstance(pyblish.api.InstancePlugin):
     def _find_server_name(
         self, instance: pyblish.api.Instance,
         deadline_url: str,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Find server name from project settings based on url.
 
         Args:
@@ -75,7 +75,7 @@ class CollectDeadlineServerFromInstance(pyblish.api.InstancePlugin):
             deadline_url (str): Deadline Webservice URL.
 
         Returns:
-            Optional[str]: Deadline server name.
+            str | None: Deadline server name.
 
         """
         deadline_url = deadline_url.strip().rstrip("/")

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Collect persistent environment file to be deleted."""
+from __future__ import annotations
+
 import os
-from typing import List, Dict
 import pyblish.api
 
 
@@ -14,9 +15,9 @@ class CollectSceneRenderCleanUp(pyblish.api.InstancePlugin):
     targets = ["farm"]
 
     def process(self, instance):
-        representations : List[Dict] = instance.data.get("representations", [])
-        staging_dirs: List[str] = []
-        files : List[str] = []
+        representations : list[dict] = instance.data.get("representations", [])
+        staging_dirs: list[str] = []
+        files : list[str] = []
         for repre in representations:
             staging_dir = repre.get("stagingDir")
             for filename in os.listdir(staging_dir):
